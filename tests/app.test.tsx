@@ -338,6 +338,7 @@ test("detiene una planificación del agente pendiente antes de preparar el plan"
   });
   await act(async () => root!.render(<App />));
   await act(async () => buttonIncluding("Agente").click());
+  expect(host.textContent).toContain("sin abrir un proyecto");
   const composer = host.querySelector<HTMLTextAreaElement>(".composer textarea")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(composer, "revisa este entorno");
@@ -498,6 +499,8 @@ test("prepara un plan desde la terminal activa y completa el comando aprobado", 
 
   expect(mocks.invoke).toHaveBeenCalledWith("plan_agent", expect.objectContaining({ task: "revisa el estado del repositorio", projectPath: null, shell: "powershell" }));
   expect(host.textContent).toContain("Revisar el estado");
+  expect(host.textContent).toContain("Para que el agente continúe, revisa las acciones y pulsa «Aprobar y ejecutar».");
+  expect(mocks.invoke).not.toHaveBeenCalledWith("run_agent_command", expect.anything());
   await act(async () => buttonIncluding("Aprobar y ejecutar").click());
   const commandCall = mocks.invoke.mock.calls.find(([name]) => name === "run_agent_command");
   expect(commandCall?.[1]).toMatchObject({ command: "git status", approved: true });
@@ -506,6 +509,53 @@ test("prepara un plan desde la terminal activa y completa el comando aprobado", 
   await act(async () => mocks.agentFinishCallbacks.at(-1)?.(commandCall?.[1]?.terminalId as string, commandCall?.[1]?.completionToken as string, 0));
   expect(host.textContent).toContain("COMPLETADO");
   expect(host.textContent).toContain("El comando terminó correctamente.");
+});
+
+test("explica que los cambios de archivo esperan aprobación también en modo automático", async () => {
+  mocks.invoke.mockImplementation(async (command: string) => {
+    if (command === "get_provider") return { id: "local", name: "Local", model: "test" };
+    if (command === "get_providers") return [{ id: "local", name: "Local", model: "test" }];
+    if (command === "get_agent_settings") return { mode: "automatic", allowedPrefixes: [], backupRetention: null };
+    if (command === "plan_agent") return { summary: "Actualizar documentación", actions: [{ type: "write_file", path: "README.md", content: "# Laural", reason: "Documentar el cambio" }] };
+    return undefined;
+  });
+  await act(async () => root!.render(<App />));
+  await act(async () => buttonIncluding("Agente").click());
+  const composer = host.querySelector<HTMLTextAreaElement>(".composer textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(composer, "actualiza la documentación");
+    composer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => host.querySelector<HTMLFormElement>(".composer")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+  expect(host.textContent).toContain("los cambios de archivo esperan «Aplicar cambio».");
+  expect(buttonIncluding("Aplicar cambio")).toBeInstanceOf(HTMLButtonElement);
+  expect(mocks.invoke).not.toHaveBeenCalledWith("apply_agent_file", expect.anything());
+});
+
+test("explica que PowerShell exige revisión manual aunque el modo sea automático", async () => {
+  mocks.invoke.mockImplementation(async (command: string) => {
+    if (command === "get_provider") return { id: "local", name: "Local", model: "test" };
+    if (command === "get_providers") return [{ id: "local", name: "Local", model: "test" }];
+    if (command === "get_agent_settings") return { mode: "automatic", allowedPrefixes: [], backupRetention: null };
+    if (command === "plan_agent") return { summary: "Buscar archivos", actions: [{ type: "run_command", command: "Get-ChildItem -File", reason: "Listar archivos" }] };
+    if (command === "run_agent_command") throw new Error("Este shell requiere confirmación manual por sus perfiles interactivos.");
+    return undefined;
+  });
+  await act(async () => root!.render(<App />));
+  await act(async () => buttonIncluding("Agente").click());
+  const composer = host.querySelector<HTMLTextAreaElement>(".composer textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(composer, "lista los archivos de esta carpeta");
+    composer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => host.querySelector<HTMLFormElement>(".composer")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+  expect(host.textContent).toContain("En este shell se requiere confirmación manual para cada comando");
+  expect(host.textContent).toContain("La secuencia automática se detuvo. Revisa el estado y el motivo de la acción");
+  expect(buttonIncluding("Revisar y ejecutar")).toBeInstanceOf(HTMLButtonElement);
 });
 
 test("pide aclaración ante una petición ambigua y conserva el objetivo en la respuesta", async () => {
@@ -673,7 +723,7 @@ test("el agente automático se detiene ante un código de salida distinto de cer
   expect(planCount).toBe(1);
   expect(mocks.invoke.mock.calls.filter(([name]) => name === "run_agent_command")).toHaveLength(1);
   expect(host.textContent).toContain("El comando terminó con código 7.");
-  expect(host.textContent).toContain("La secuencia automática se detuvo porque un comando no devolvió un código de salida correcto.");
+  expect(host.textContent).toContain("La secuencia automática se detuvo. Revisa el estado y el motivo de la acción antes de continuar.");
 });
 
 test("cancelar el agente durante un comando impide que planifique el siguiente paso", async () => {

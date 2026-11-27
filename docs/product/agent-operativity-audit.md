@@ -12,6 +12,7 @@
 4. Tras un comando exitoso o un archivo aplicado con aprobación, la interfaz vuelve a planificar con la acción, el resultado y hasta 1.000 caracteres de salida reciente. Este historial se envía al proveedor configurado como dato no confiable y solo permanece en memoria durante el ciclo; no se guarda en disco.
 5. El ciclo se detiene ante error, código distinto de cero, finalización desconocida, aclaración o cancelación. Como máximo ejecuta ocho acciones exitosas por petición; los cambios de archivo siempre esperan aprobación y backup.
 6. Para tareas que dependen de la carpeta de trabajo, el prompt diferencia el proyecto seleccionado del directorio actual de la terminal. El modelo recibe los comandos correctos para consultarlo: `Get-Location` (PowerShell), `cd` (CMD) y `pwd` (WSL/Git Bash); debe esperar esa salida antes de construir rutas dependientes.
+7. El modo inicial es **Revisión**: preparar el plan no ejecuta comandos hasta pulsar «Aprobar y ejecutar». Los modos **Por reglas** y **Automático** ejecutan únicamente los comandos permitidos; PowerShell, WSL y Git Bash requieren confirmación manual en esos modos por sus perfiles interactivos, y cada cambio de archivo conserva su aprobación explícita. La interfaz ahora comunica ese siguiente paso, la razón de la pausa por shell y que el proyecto es opcional para trabajar desde la terminal activa.
 
 ## Hallazgos y resolución
 
@@ -51,6 +52,7 @@ El prompt también separa la raíz del proyecto (límite de `write_file`) del di
 - **Contexto parcial:** el escaneo del proyecto proporciona como máximo diez archivos y tiene límites de tamaño y profundidad. La petición debe adjuntar los archivos importantes si no aparecen en el contexto; el modelo ya no debe tratarlos como leídos.
 - **Cambios de archivo:** incluso en modos automáticos, las acciones `write_file` siguen requiriendo revisión y aplicación explícitas. Esto evita aplicar contenido generado sin confirmar.
 - **Validación real:** las pruebas locales cubren el contrato, el estado de la interfaz, los cuatro shells y el ciclo observable; no sustituyen una comprobación manual con un proveedor real en cada shell.
+- **Acceso visual durante esta revisión:** la aplicación instalada figuró cerrada y el controlador de ventanas no pudo iniciarla. Por ello no se observó el plan real ni se comprobó si el bloqueo denunciado procede del proveedor, de los permisos guardados o de la notificación de finalización del shell.
 
 ## Pruebas
 
@@ -60,6 +62,13 @@ El prompt también separa la raíz del proyecto (límite de `write_file`) del di
 - `App.tsx` se clasifica como **Estándar**: las regresiones verifican que el turno de aclaración conserve el objetivo original, que no se replanifique antes del token correcto, que la salida y el código exitoso entren en la siguiente decisión, que un código distinto de cero no provoque otra planificación ni ejecución y muestre el motivo de parada, y que cancelar durante un comando impida continuar.
 
 Validación local de esta revisión: UI 294/294; cobertura UI 92,24 % de líneas, con `App.tsx` en 83,08 % y `TerminalPane.tsx` en 100 % de líneas y ramas. La política 100/80/0 pasa: 11 archivos Críticos al 100/100, 14 Estándar con al menos 80 % de líneas y 8 Triviales excluidos. Rust: 268 pruebas pasadas y 2 manuales ignoradas; `cargo fmt --check` pasa. Windows/MSVC no genera cobertura local de Rust; CI del commit anterior `a3e4ebb` pasó los gates de líneas y ramas, y esta modificación los vuelve a ejecutar. La compilación UI, el gate 100/80/0 y `git diff --check` pasaron en la revisión anterior; esta revisión solo modifica el prompt del backend y su regresión Rust. No hay proveedor local escuchando en Ollama, LM Studio ni el puerto FreeLLMAPI configurado, así que no se pudo probar la conversación real.
+
+### Actualización de interfaz — 27-11-2026
+
+- `App.tsx` (Estándar) ahora explica la espera según modo y shell: Revisión pide «Aprobar y ejecutar»; los perfiles de PowerShell/WSL/Git Bash requieren confirmación manual incluso en modo automático; los cambios de archivo requieren «Aplicar cambio». La pausa por autorización usa un mensaje neutral que invita a revisar el estado de la acción.
+- La portada del agente ya no exige erróneamente abrir proyecto para usar la terminal activa.
+- UI: 314/314; 92,64 % líneas y 87,24 % ramas globales; `App.tsx` 83,65 % de líneas. Gate 100/80/0: 12 Críticos 100/100, 14 Estándar ≥80 % y ocho Triviales excluidos. Build y bundle pasan.
+- FreeLLMAPI (`127.0.0.1:31415`) está escuchando, pero no se transmitió una petición real. La aplicación instalada no pudo abrirse en esta sesión, por lo que sigue pendiente verificar un turno real de agente y el código de salida reportado por el shell.
 
 La cobertura integral por archivo se mide con la política 100/80/0 del proyecto; Windows/MSVC ejecuta Cargo pero no genera los perfiles `llvm-cov`, por lo que la cobertura Rust debe confirmarse en CI Linux.
 

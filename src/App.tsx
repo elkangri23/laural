@@ -41,6 +41,18 @@ type PlanAction =
 type AgentExecutionObservation = { action: string; result: string; output: string };
 type AgentCycle = { task: string; shell: Shell; terminalId: string; projectPath: string | null; selectedFiles: string[]; gitDiffContext: string; mode: ExecutionMode; observations: AgentExecutionObservation[]; completedActions: PlanAction[]; actionCount: number };
 type AgentPlan = { summary: string; isComplete?: boolean; cycleLimitReached?: boolean; clarifyingQuestion?: string | null; actions: PlanAction[] };
+
+function agentPlanStatusMessage(plan: AgentPlan, mode: ExecutionMode, shell: Shell, text: ReturnType<typeof useLanguage>["messages"]["app"]) {
+  if (plan.clarifyingQuestion) return text.agentNeedsClarification.replace("{question}", plan.clarifyingQuestion);
+  if (plan.isComplete) return text.agentGoalComplete.replace("{summary}", plan.summary);
+  if (mode === "review") return text.agentPlanAwaitingApproval.replace("{count}", String(plan.actions.length));
+  const filesNeedApproval = plan.actions.some((action) => action.type === "write_file");
+  const shellNeedsReview = ["powershell", "wsl", "git-bash"].includes(shell);
+  if (filesNeedApproval && shellNeedsReview) return text.agentPlanFileShellApproval.replace("{count}", String(plan.actions.length));
+  if (filesNeedApproval) return text.agentPlanFileApproval.replace("{count}", String(plan.actions.length));
+  if (shellNeedsReview) return text.agentPlanShellReview.replace("{count}", String(plan.actions.length));
+  return text.agentPlanAutomatic.replace("{count}", String(plan.actions.length));
+}
 const COMMAND_OUTPUT_BATCH_MS = 50;
 const MAX_COMMAND_BLOCKS = 80;
 const MAX_COMMAND_HISTORY = 100;
@@ -762,11 +774,7 @@ function AppContent() {
         agentClarificationRef.current = plan.clarifyingQuestion ? { task: cycle.task, question: plan.clarifyingQuestion, cycle: { ...cycle, observations: [...cycle.observations], completedActions: [...cycle.completedActions] } } : null;
         if (plan.isComplete) agentCycleRef.current = null;
         setAgentPlan(prepared);
-        const statusMessage = plan.clarifyingQuestion
-          ? appText.agentNeedsClarification.replace("{question}", plan.clarifyingQuestion)
-          : plan.isComplete
-            ? appText.agentGoalComplete.replace("{summary}", plan.summary)
-            : appText.agentPlanPrepared.replace("{count}", String(plan.actions.length));
+        const statusMessage = agentPlanStatusMessage(plan, cycle.mode, cycle.shell, appText);
         setChatMessages((current) => limitChatMessages([...current, { role: "assistant", content: statusMessage }]));
         if (cycle.mode !== "review" && !plan.isComplete && !plan.clarifyingQuestion) {
           await runAgentCycle(prepared);
@@ -950,11 +958,7 @@ function AppContent() {
         agentClarificationRef.current = null;
       }
       if (plan.isComplete) agentCycleRef.current = null;
-      const statusMessage = plan.clarifyingQuestion
-        ? appText.agentNeedsClarification.replace("{question}", plan.clarifyingQuestion)
-        : plan.isComplete
-          ? appText.agentGoalComplete.replace("{summary}", plan.summary)
-          : appText.agentPlanPrepared.replace("{count}", String(plan.actions.length));
+      const statusMessage = agentPlanStatusMessage(plan, cycle.mode, cycle.shell, appText);
       setChatMessages((current) => limitChatMessages([...current, { role: "assistant", content: statusMessage }]));
       return prepared;
     } catch (error) {
@@ -1423,7 +1427,7 @@ function AppContent() {
               <div className="empty-orbit orbit-one" /><div className="empty-orbit orbit-two" /><div className="empty-spark"><SparkIcon /></div>
               <h2>{agentMode ? appText.agentHeadline : appText.chatHeadline}</h2>
               <p>{agentMode ? projectPath ? appText.agentTaskPrompt : appText.openProjectForAgent : appText.chatPrompt}</p>
-              {agentMode && !projectPath && <button className="open-project-cta" onClick={() => void openProject()}>{appText.openAProject}</button>}
+              {agentMode && !projectPath && <button className="open-project-cta" onClick={() => void openProject()}>{appText.openProjectOptional}</button>}
               <div className="suggestion-list">
                 <button onClick={() => setPrompt(appText.explainOutput)}><span className="suggestion-icon"><InfoIcon /></span><span>{appText.explainOutputLabel}</span><ArrowUpRightIcon /></button>
                 <button onClick={() => setPrompt(appText.findError)}><span className="suggestion-icon"><SearchIcon /></span><span>{appText.findErrorLabel}</span><ArrowUpRightIcon /></button>
