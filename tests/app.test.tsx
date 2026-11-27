@@ -534,13 +534,19 @@ test("explica que los cambios de archivo esperan aprobación también en modo au
   expect(mocks.invoke).not.toHaveBeenCalledWith("apply_agent_file", expect.anything());
 });
 
-test("explica que PowerShell exige revisión manual aunque el modo sea automático", async () => {
+test("el agente automático ejecuta consultas de listado seguras en PowerShell", async () => {
+  let planCount = 0;
   mocks.invoke.mockImplementation(async (command: string) => {
     if (command === "get_provider") return { id: "local", name: "Local", model: "test" };
     if (command === "get_providers") return [{ id: "local", name: "Local", model: "test" }];
     if (command === "get_agent_settings") return { mode: "automatic", allowedPrefixes: [], backupRetention: null };
-    if (command === "plan_agent") return { summary: "Buscar archivos", actions: [{ type: "run_command", command: "Get-ChildItem -File", reason: "Listar archivos" }] };
-    if (command === "run_agent_command") throw new Error("Este shell requiere confirmación manual por sus perfiles interactivos.");
+    if (command === "plan_agent") {
+      planCount += 1;
+      return planCount === 1
+        ? { summary: "Buscar archivos", actions: [{ type: "run_command", command: "Get-ChildItem -File", reason: "Listar archivos" }] }
+        : { summary: "Se encontraron imágenes", isComplete: true, actions: [] };
+    }
+    if (command === "run_agent_command") return undefined;
     return undefined;
   });
   await act(async () => root!.render(<App />));
@@ -551,11 +557,24 @@ test("explica que PowerShell exige revisión manual aunque el modo sea automáti
     composer.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => host.querySelector<HTMLFormElement>(".composer")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
-  expect(host.textContent).toContain("En este shell se requiere confirmación manual para cada comando");
-  expect(host.textContent).toContain("La secuencia automática se detuvo. Revisa el estado y el motivo de la acción");
-  expect(buttonIncluding("Revisar y ejecutar")).toBeInstanceOf(HTMLButtonElement);
+  const commandCall = mocks.invoke.mock.calls.find(([name]) => name === "run_agent_command");
+  const terminalId = commandCall?.[1]?.terminalId as string;
+  const completionToken = commandCall?.[1]?.completionToken as string;
+  await act(async () => mocks.terminalOutputCallbacks.at(-1)?.(terminalId, "imagen.png\r\n"));
+  await act(async () => mocks.agentFinishCallbacks.at(-1)?.(terminalId, completionToken, 0));
+
+  expect(host.textContent).toContain("PowerShell permite consultas seguras de ubicación y listado");
+  expect(host.textContent).toContain("Objetivo completado según la evidencia: Se encontraron imágenes");
+  expect(planCount).toBe(2);
+  const continuation = mocks.invoke.mock.calls.filter(([name]) => name === "plan_agent")[1];
+  expect(continuation?.[1]?.executionHistory).toEqual([{
+    action: "Get-ChildItem -File",
+    result: "El comando terminó con código 0.",
+    output: "imagen.png\r\n",
+  }]);
+  expect(commandCall?.[1]).toMatchObject({ command: "Get-ChildItem -File", approved: false });
 });
 
 test("pide aclaración ante una petición ambigua y conserva el objetivo en la respuesta", async () => {

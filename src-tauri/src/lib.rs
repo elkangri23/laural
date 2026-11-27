@@ -434,16 +434,18 @@ fn run_agent_command(
         .sessions
         .get(&terminal_id)
         .ok_or_else(|| "La terminal seleccionada ya no está disponible.".to_string())?;
-    if let Err(error) =
-        providers::authorize_agent_command(&app, &terminal.shell, &command, approved)
-    {
-        activity_log::record(
-            &app,
-            activity_log::ActivityAction::Command,
-            activity_log::ActivityOutcome::Rejected,
-        );
-        return Err(error);
-    }
+    let command =
+        match providers::authorize_agent_command(&app, &terminal.shell, &command, approved) {
+            Ok(command) => command,
+            Err(error) => {
+                activity_log::record(
+                    &app,
+                    activity_log::ActivityAction::Command,
+                    activity_log::ActivityOutcome::Rejected,
+                );
+                return Err(error);
+            }
+        };
     let session = Arc::clone(&terminal.io);
     let shell = terminal.shell.clone();
     drop(sessions);

@@ -111,7 +111,7 @@ test("localiza las opciones sensibles de aprobación y PowerShell en inglés", (
   expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
     "Confirm every command",
     "Run allowed rules",
-    "Automatic for Git status queries",
+    "Automatic for safe queries and Git status",
   ]);
   const rules = host.querySelector("textarea")!;
   expect(rules.placeholder).toBe("One exact command per line");

@@ -47,10 +47,12 @@ function agentPlanStatusMessage(plan: AgentPlan, mode: ExecutionMode, shell: She
   if (plan.isComplete) return text.agentGoalComplete.replace("{summary}", plan.summary);
   if (mode === "review") return text.agentPlanAwaitingApproval.replace("{count}", String(plan.actions.length));
   const filesNeedApproval = plan.actions.some((action) => action.type === "write_file");
-  const shellNeedsReview = ["powershell", "wsl", "git-bash"].includes(shell);
+  const shellNeedsReview = ["wsl", "git-bash"].includes(shell);
   if (filesNeedApproval && shellNeedsReview) return text.agentPlanFileShellApproval.replace("{count}", String(plan.actions.length));
+  if (filesNeedApproval && shell === "powershell") return text.agentPlanPowerShellFileApproval.replace("{count}", String(plan.actions.length));
   if (filesNeedApproval) return text.agentPlanFileApproval.replace("{count}", String(plan.actions.length));
   if (shellNeedsReview) return text.agentPlanShellReview.replace("{count}", String(plan.actions.length));
+  if (shell === "powershell") return text.agentPlanPowerShell.replace("{count}", String(plan.actions.length));
   return text.agentPlanAutomatic.replace("{count}", String(plan.actions.length));
 }
 const COMMAND_OUTPUT_BATCH_MS = 50;

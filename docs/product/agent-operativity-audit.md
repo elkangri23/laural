@@ -1,5 +1,9 @@
 # Auditoría de operatividad del agente
 
+## Seguimiento: comandos de solo lectura en PowerShell
+
+El agente podía responder en chat y preparar planes, pero el control de seguridad rechazaba todas las órdenes automáticas de PowerShell debido a los perfiles interactivos. Esto impedía completar consultas sencillas, como listar imágenes. La política ahora permite únicamente `Get-Location` y `Get-ChildItem` de `Microsoft.PowerShell.Management`, calificados para no resolver alias o funciones; los parámetros de variables de salida están excluidos y las reglas siguen exigiendo coincidencia exacta. Otros comandos requieren revisión. Los cambios de archivos siempre esperan aprobación. Hay regresiones Rust/UI; falta una ejecución de extremo a extremo desde la app instalada con FreeLLMAPI.
+
 - Fecha: 27-11-2026
 - Alcance: petición → contexto → plan → ejecución → resultado.
 - Estado: ciclo acotado de observación y replanificación implementado; pendiente validarlo desde la app con proveedores reales y en los cuatro shells instalados.
@@ -12,7 +16,7 @@
 4. Tras un comando exitoso o un archivo aplicado con aprobación, la interfaz vuelve a planificar con la acción, el resultado y hasta 1.000 caracteres de salida reciente. Este historial se envía al proveedor configurado como dato no confiable y solo permanece en memoria durante el ciclo; no se guarda en disco.
 5. El ciclo se detiene ante error, código distinto de cero, finalización desconocida, aclaración o cancelación. Como máximo ejecuta ocho acciones exitosas por petición; los cambios de archivo siempre esperan aprobación y backup.
 6. Para tareas que dependen de la carpeta de trabajo, el prompt diferencia el proyecto seleccionado del directorio actual de la terminal. El modelo recibe los comandos correctos para consultarlo: `Get-Location` (PowerShell), `cd` (CMD) y `pwd` (WSL/Git Bash); debe esperar esa salida antes de construir rutas dependientes.
-7. El modo inicial es **Revisión**: preparar el plan no ejecuta comandos hasta pulsar «Aprobar y ejecutar». Los modos **Por reglas** y **Automático** ejecutan únicamente los comandos permitidos; PowerShell, WSL y Git Bash requieren confirmación manual en esos modos por sus perfiles interactivos, y cada cambio de archivo conserva su aprobación explícita. La interfaz ahora comunica ese siguiente paso, la razón de la pausa por shell y que el proyecto es opcional para trabajar desde la terminal activa.
+7. El modo inicial es **Revisión**: preparar el plan no ejecuta comandos hasta pulsar «Aprobar y ejecutar». Los modos **Por reglas** y **Automático** ejecutan únicamente los comandos permitidos; en PowerShell se habilitan solo `Get-Location` y `Get-ChildItem` calificados para consultas de lectura, mientras otros comandos y los de WSL/Git Bash requieren confirmación. Cada cambio de archivo conserva su aprobación explícita. La interfaz comunica ese siguiente paso y que el proyecto es opcional para trabajar desde la terminal activa.
 
 ## Hallazgos y resolución
 
