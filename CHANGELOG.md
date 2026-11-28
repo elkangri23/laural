@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## 0.1.0-alpha.21 · 2026-11-28
+- Corregida una contradicción que bloqueaba una consulta común del agente: la guía PowerShell sugería una tubería que la política segura rechaza. La búsqueda de imágenes usa ahora `Get-ChildItem -Path . -File -Recurse -Include ...`, sin tuberías. Añadidas regresiones Crítica (prompt/autorización) y Estándar (fallo de proveedor visible y posibilidad de reintento). La validación real desde la instalación con FreeLLMAPI queda pendiente.
+
 ## 0.1.0-alpha.20 · 2026-11-28
 - El planificador del agente reintenta una sola vez cuando el proveedor devuelve un plan con formato inválido. El segundo intento refuerza el contrato JSON y vuelve a validar el resultado antes de mostrarlo; si sigue siendo inválido, se informa del error sin ejecutar acciones. Regresión Rust con servidor local cubre plan válido, reparación, rechazo y límite de reintentos. Suite Rust: 272 pasadas y 2 manuales ignoradas; UI: 314/314, 92,37 % de líneas; gate 100/80/0 y build pasan. Windows/MSVC ejecuta Rust, pero no produce perfiles de cobertura.
 - Instalador NSIS generado localmente para Windows x64. No se pudo crear el archivo de firma del actualizador porque falta la clave privada de Tauri; la instalación debe hacerse manualmente y no se ha publicado una release.

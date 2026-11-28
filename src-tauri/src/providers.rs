@@ -361,7 +361,7 @@ fn normalize_agent_command(command: &str) -> String {
 fn agent_shell_guidance(shell: &str) -> &'static str {
     match shell {
         "powershell" => {
-            "Usa exclusivamente sintaxis nativa de PowerShell. Para consultar la carpeta actual, usa `Get-Location`; para listar, `Get-ChildItem -Force`; para buscar imágenes, usa `Get-ChildItem -Path . -File -Recurse | Where-Object { $_.Extension -in '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp' }`. No uses opciones de CMD como `/b`, `/s` o `/a`, ni opciones Unix como `-la`; en particular, `dir /b` no es válido en PowerShell."
+            "Usa exclusivamente sintaxis nativa de PowerShell. Para consultar la carpeta actual, usa `Get-Location`; para listar, `Get-ChildItem -Force`; para buscar imágenes recursivamente, usa `Get-ChildItem -Path . -File -Recurse -Include *.png,*.jpg,*.jpeg,*.gif,*.webp,*.bmp` sin tuberías ni operadores. Este comando de solo lectura está permitido por la política automática. No uses opciones de CMD como `/b`, `/s` o `/a`, ni opciones Unix como `-la`; en particular, `dir /b` no es válido en PowerShell."
         }
         "cmd" => {
             "Usa exclusivamente sintaxis de CMD. Para consultar la carpeta actual, usa `cd`; para listar, usa `dir`; para una lista simple, `dir /b`; para buscar imágenes recursivamente, `dir /s /b *.png *.jpg *.jpeg *.gif *.webp *.bmp`. No uses cmdlets de PowerShell ni opciones Unix como `-la`."
@@ -4594,7 +4594,11 @@ mod tests {
         let powershell = agent_system_prompt("powershell", true);
         assert!(powershell.contains("Get-ChildItem -Force"));
         assert!(powershell.contains("consultar la carpeta actual, usa `Get-Location`"));
-        assert!(powershell.contains("Where-Object { $_.Extension -in"));
+        assert!(powershell.contains(
+            "Get-ChildItem -Path . -File -Recurse -Include *.png,*.jpg,*.jpeg,*.gif,*.webp,*.bmp"
+        ));
+        assert!(!powershell.contains("Where-Object"));
+        assert!(powershell.contains("sin tuberías ni operadores"));
         assert!(powershell.contains("`dir /b` no es válido en PowerShell"));
 
         let cmd = agent_system_prompt("cmd", true);

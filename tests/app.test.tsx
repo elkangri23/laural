@@ -511,6 +511,40 @@ test("prepara un plan desde la terminal activa y completa el comando aprobado", 
   expect(host.textContent).toContain("El comando terminó correctamente.");
 });
 
+test("muestra el error del proveedor y libera el modo agente cuando falla la planificación", async () => {
+  const providerError = "No se pudo contactar con el proveedor en 127.0.0.1:31415. Comprueba que el servicio esté activo y que la URL base sea correcta.";
+  mocks.invoke.mockImplementation(async (command: string) => {
+    if (command === "get_provider") return { id: "local", name: "Local", model: "test" };
+    if (command === "get_providers") return [{ id: "local", name: "Local", model: "test" }];
+    if (command === "get_agent_settings") return { mode: "review", allowedPrefixes: [], backupRetention: null };
+    if (command === "plan_agent") throw new Error(providerError);
+    return undefined;
+  });
+  await act(async () => root!.render(<App />));
+  await waitForLazyUi();
+  await act(async () => buttonIncluding("Agente").click());
+  expect(host.querySelector('[aria-label="Modo de IA"] [role="tab"][aria-selected="true"]')?.textContent).toContain("Agente");
+
+  const composer = host.querySelector<HTMLTextAreaElement>(".composer textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(composer, "enumera las imágenes del proyecto");
+    composer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => host.querySelector<HTMLFormElement>(".composer")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+  expect(mocks.invoke.mock.calls.map(([name]) => name)).toContain("plan_agent");
+  expect(host.textContent).toContain(`No se pudo preparar el plan: Error: ${providerError}`);
+  expect(host.textContent).not.toContain("El agente está preparando el plan");
+  const retryComposer = host.querySelector<HTMLTextAreaElement>(".composer textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(retryComposer, "reintentar");
+    retryComposer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(host.querySelector<HTMLButtonElement>('.composer button[type="submit"]')?.disabled).toBe(false);
+  expect(mocks.invoke).toHaveBeenCalledWith("plan_agent", expect.objectContaining({ task: "enumera las imágenes del proyecto", projectPath: null }));
+});
+
 test("explica que los cambios de archivo esperan aprobación también en modo automático", async () => {
   mocks.invoke.mockImplementation(async (command: string) => {
     if (command === "get_provider") return { id: "local", name: "Local", model: "test" };

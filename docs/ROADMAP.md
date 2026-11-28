@@ -1,6 +1,8 @@
 # Hoja de ruta
 
-Estado al 26 de noviembre de 2026. «Implementado» describe código presente; «validación pendiente» señala que hace falta ejecutar y comprobar el flujo en Windows.
+Estado al 28 de noviembre de 2026. «Implementado» describe código presente; «validación pendiente» señala que hace falta ejecutar y comprobar el flujo en Windows.
+
+Avance alpha.21 · 28-11-2026: corregida la guía del agente para búsqueda recursiva de imágenes en PowerShell. El prompt proponía `Where-Object` con tubería, que el validador seguro bloquea; ahora usa `Get-ChildItem -Path . -File -Recurse -Include ...`, compatible con la política de solo lectura. Añadida regresión para que los fallos de planificación se muestren y el compositor vuelva a estar disponible. Sigue pendiente repetir la tarea con FreeLLMAPI en la app instalada.
 
 ## M0 — Esqueleto de producto (implementado; validación de uso pendiente)
 
