@@ -20,6 +20,14 @@ El agente podía responder en chat y preparar planes, pero el control de segurid
 
 ## Hallazgos y resolución
 
+### Alta — el proveedor podía devolver un plan con formato incompatible
+
+**Reproducido el 28-11-2026:** en la app instalada, FreeLLMAPI pudo preparar el turno pero el plan fue rechazado con «El plan del modelo no coincide con el formato esperado»; no se ejecutó ningún comando ni se enumeraron imágenes.
+
+**Corregido en el backend:** ante un fallo de parseo/validación del esquema, Laural vuelve a solicitar el plan una sola vez, incluyendo en el prompt del sistema una instrucción más explícita para devolver exclusivamente el objeto JSON requerido y conservar la tarea original. No reenvía el texto mal formado del modelo. La segunda respuesta pasa por el mismo parser; si también falla, se conserva el error y no se ejecuta ninguna acción. Los rechazos posteriores de seguridad (acciones repetidas o alcance de archivos) no se reintentan.
+
+Una regresión usa un servidor local efímero y comprueba éxito inicial, recuperación tras respuesta mal formada, límite de una reparación y rechazo final. Falta repetir la interacción en la app instalada con el proveedor real; el test simulado no demuestra que un proveedor concreto responda correctamente al segundo intento.
+
 ### Alta — la finalización del agente dependía de marcadores frágiles del shell
 
 La integración anterior no disponía de un contrato de finalización verificable para todos los shells. CMD emitía `OSC 133;D` sin código; confiar en marcadores de prompt estándar también permitía confundir la salida de un comando con el fin de la acción del agente.
@@ -73,6 +81,11 @@ Validación local de esta revisión: UI 294/294; cobertura UI 92,24 % de líneas
 - La portada del agente ya no exige erróneamente abrir proyecto para usar la terminal activa.
 - UI: 314/314; 92,64 % líneas y 87,24 % ramas globales; `App.tsx` 83,65 % de líneas. Gate 100/80/0: 12 Críticos 100/100, 14 Estándar ≥80 % y ocho Triviales excluidos. Build y bundle pasan.
 - FreeLLMAPI (`127.0.0.1:31415`) está escuchando, pero no se transmitió una petición real. La aplicación instalada no pudo abrirse en esta sesión, por lo que sigue pendiente verificar un turno real de agente y el código de salida reportado por el shell.
+
+### Corrección del formato del plan — 28-11-2026
+
+- La reproducción desde la app instalada envió «Dime qué imágenes hay en este proyecto» con FreeLLMAPI y recibió «El plan del modelo no coincide con el formato esperado»; no se ejecutó ninguna acción. El planificador ahora realiza una única reparación con instrucciones JSON más estrictas y valida la segunda respuesta con el parser existente. Dos respuestas inválidas siguen terminando sin acciones.
+- La regresión de servidor local cubre la respuesta válida inicial, la recuperación, la conservación de la petición, el refuerzo del segundo prompt y el rechazo después de un solo reintento. Rust: 272 pasadas y 2 pruebas manuales ignoradas. UI: 314/314; 92,37 % de líneas globales; `App.tsx` Estándar: 83,04 % de líneas. Gate 100/80/0: 12 Críticos 100/100, 14 Estándar ≥80 % y 8 Triviales excluidos. Build, formato y `git diff --check` pasan. `cargo llvm-cov` ejecuta la suite, pero Windows/MSVC no produce perfiles locales; la opción `--branch` requiere nightly. Falta repetir el turno con FreeLLMAPI en la app construida con esta corrección.
 
 La cobertura integral por archivo se mide con la política 100/80/0 del proyecto; Windows/MSVC ejecuta Cargo pero no genera los perfiles `llvm-cov`, por lo que la cobertura Rust debe confirmarse en CI Linux.
 

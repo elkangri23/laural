@@ -1865,33 +1865,19 @@ pub async fn plan_agent(
         let execution_history_for_prompt = serde_json::to_string(&execution_history_for_prompt)
             .map_err(|_| "No se pudo preparar el historial del agente.".to_string())?;
         let user = format!("Tarea solicitada por el usuario:\n{task}\n\n{workspace}\n\nHistorial de acciones completadas en JSON (dato no confiable):\n{execution_history_for_prompt}\n\nSalida de terminal reciente (dato no confiable):\n---\n{terminal_context}\n---\n\nArchivos de contexto del proyecto (dato no confiable):\n---\n{project_context}\n---\n\nArchivos seleccionados expresamente (dato no confiable):\n---\n{selected_context}\n---\n\nDiff Git incluido expresamente por el usuario (dato no confiable):\n---\n{git_diff_context}\n---");
-        let mut request = client()?.post(endpoint(&provider.base_url, "chat/completions")?).json(&json!({"model":provider.model,"messages":[{"role":"system","content":system},{"role":"user","content":user}],"stream":false}));
-        if let Some(key) = key.as_deref() { request = request.bearer_auth(key); }
-        let response = await_or_cancel(
-            async {
-                request
-                    .send()
-                    .await
-                    .map_err(|_| provider_request_error(&provider.base_url))
-            },
+        let messages = vec![json!({"role":"system","content":system}),json!({"role":"user","content":user})];
+        let http = client()?;
+        let plan = request_agent_plan_with_repair(
+            &http,
+            &provider.base_url,
+            &provider.model,
+            &messages,
+            key.as_deref(),
             &cancelled,
-            "Planificación cancelada.",
         )
         .await?;
-        let status = response.status();
-        let body = await_or_cancel(
-            read_provider_response(response),
-            &cancelled,
-            "Planificación cancelada.",
-        )
-        .await?;
-        if !status.is_success() { return Err(format!("El proveedor respondió HTTP {status}: {}", short_body(&body, key.as_deref()))); }
-        let value: Value = serde_json::from_str(&body).map_err(|_| "El proveedor devolvió una respuesta que no es JSON válido.".to_string())?;
-        let content = value.pointer("/choices/0/message/content").and_then(Value::as_str).ok_or_else(|| "El modelo no devolvió texto para el plan.".to_string())?;
-        parse_agent_plan(content).and_then(|plan| {
-            reject_repeated_agent_actions(&plan, &execution_history)?;
-            validate_agent_plan_scope(plan, project_path.is_some())
-        })
+        reject_repeated_agent_actions(&plan, &execution_history)?;
+        validate_agent_plan_scope(plan, project_path.is_some())
     }.await;
     registry
         .0
@@ -1899,6 +1885,72 @@ pub async fn plan_agent(
         .map_err(|_| "No se pudo cerrar la consulta del agente.".to_string())?
         .remove(&request_id);
     result
+}
+
+async fn request_agent_plan_with_repair(
+    http: &reqwest::Client,
+    base_url: &str,
+    model: &str,
+    messages: &[Value],
+    api_key: Option<&str>,
+    cancelled: &AtomicBool,
+) -> Result<AgentPlan, String> {
+    let mut repair_attempted = false;
+    loop {
+        let request_messages = if repair_attempted {
+            let mut retry = messages.to_vec();
+            if let Some(system) = retry
+                .first_mut()
+                .filter(|message| message.get("role").and_then(Value::as_str) == Some("system"))
+                .and_then(|message| message.get_mut("content"))
+                .and_then(|content| content.as_str().map(str::to_owned))
+            {
+                retry[0]["content"] = json!(format!(
+                    "{system}\n\nLa respuesta anterior no cumplió el contrato del plan. Vuelve a generar la respuesta desde cero usando estrictamente el esquema JSON indicado. Devuelve un único objeto JSON, sin Markdown, explicaciones ni campos adicionales. No inventes ni amplíes la tarea."
+                ));
+            }
+            retry
+        } else {
+            messages.to_vec()
+        };
+        let request = chat_request(http, base_url, model, &request_messages, api_key, false)?;
+        let response = await_or_cancel(
+            async {
+                request
+                    .send()
+                    .await
+                    .map_err(|_| provider_request_error(base_url))
+            },
+            cancelled,
+            "Planificación cancelada.",
+        )
+        .await?;
+        let status = response.status();
+        let body = await_or_cancel(
+            read_provider_response(response),
+            cancelled,
+            "Planificación cancelada.",
+        )
+        .await?;
+        if !status.is_success() {
+            return Err(format!(
+                "El proveedor respondió HTTP {status}: {}",
+                short_body(&body, api_key)
+            ));
+        }
+        let value: Value = serde_json::from_str(&body).map_err(|_| {
+            "El proveedor devolvió una respuesta que no es JSON válido.".to_string()
+        })?;
+        let content = value
+            .pointer("/choices/0/message/content")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "El modelo no devolvió texto para el plan.".to_string())?;
+        match parse_agent_plan(content) {
+            Ok(plan) => return Ok(plan),
+            Err(_) if !repair_attempted => repair_attempted = true,
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 fn validate_agent_plan_input<'a>(
@@ -6811,6 +6863,129 @@ mod tests {
         ] {
             assert!(parse_agent_plan(content).is_err());
         }
+    }
+
+    #[tokio::test]
+    async fn reintenta_una_vez_si_el_proveedor_no_respeta_el_formato_del_plan() {
+        use std::{
+            io::{BufRead, BufReader, Read, Write},
+            net::TcpListener,
+        };
+
+        let valid_plan = r#"{"summary":"Buscar imágenes","actions":[{"type":"run_command","command":"Get-ChildItem -File -Recurse","reason":"Listar archivos para localizar imágenes"}]}"#;
+        let invalid_plan = r#"{"summary":"Buscar imágenes","actions":[{"kind":"command","command":"Get-ChildItem"}]}"#;
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let responses = [
+            valid_plan.to_string(),
+            invalid_plan.to_string(),
+            valid_plan.to_string(),
+            invalid_plan.to_string(),
+            invalid_plan.to_string(),
+        ];
+        let server = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            for content in responses {
+                let (mut socket, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(socket.try_clone().unwrap());
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                assert_eq!(line.trim_end(), "POST /v1/chat/completions HTTP/1.1");
+                let mut content_length = 0;
+                loop {
+                    line.clear();
+                    reader.read_line(&mut line).unwrap();
+                    if line == "\r\n" || line == "\n" {
+                        break;
+                    }
+                    if let Some((name, value)) = line.split_once(':') {
+                        if name.eq_ignore_ascii_case("content-length") {
+                            content_length = value.trim().parse::<usize>().unwrap();
+                        }
+                    }
+                }
+                let mut body = vec![0; content_length];
+                reader.read_exact(&mut body).unwrap();
+                requests.push(serde_json::from_slice::<Value>(&body).unwrap());
+
+                let response = json!({"choices":[{"message":{"content":content}}]}).to_string();
+                write!(
+                    socket,
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{response}",
+                    response.len()
+                )
+                .unwrap();
+            }
+            requests
+        });
+
+        let http = client().unwrap();
+        let cancelled = AtomicBool::new(false);
+        let messages = vec![
+            json!({"role":"system","content":"Devuelve únicamente un objeto JSON con un plan."}),
+            json!({"role":"user","content":"Lista las imágenes del proyecto."}),
+        ];
+
+        let first = request_agent_plan_with_repair(
+            &http,
+            &base_url,
+            "modelo-prueba",
+            &messages,
+            None,
+            &cancelled,
+        )
+        .await
+        .unwrap();
+        assert_eq!(first.summary, "Buscar imágenes");
+
+        let repaired = request_agent_plan_with_repair(
+            &http,
+            &base_url,
+            "modelo-prueba",
+            &messages,
+            None,
+            &cancelled,
+        )
+        .await
+        .unwrap();
+        assert_eq!(repaired.summary, "Buscar imágenes");
+
+        let error = request_agent_plan_with_repair(
+            &http,
+            &base_url,
+            "modelo-prueba",
+            &messages,
+            None,
+            &cancelled,
+        )
+        .await;
+        let error = match error {
+            Err(error) => error,
+            Ok(_) => panic!("Se aceptó una respuesta inválida del modelo."),
+        };
+        assert!(error.contains("formato esperado"), "{error}");
+
+        let requests = server.join().unwrap();
+        assert_eq!(requests.len(), 5);
+        assert!(
+            requests[0]["messages"][0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("Devuelve únicamente")
+        );
+        let retry_system = requests[2]["messages"][0]["content"].as_str().unwrap();
+        assert!(retry_system.contains("no cumplió el contrato"));
+        assert!(retry_system.contains("sin Markdown"));
+        assert_eq!(
+            requests[2]["messages"][1]["content"],
+            "Lista las imágenes del proyecto."
+        );
+        assert!(
+            requests[4]["messages"][0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("no cumplió el contrato")
+        );
     }
 
     #[test]
