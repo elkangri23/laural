@@ -708,6 +708,7 @@ test("el agente automático observa la salida y solicita la validación final", 
     if (command === "run_agent_command") return undefined;
     return undefined;
   });
+  await waitForLazyUi();
   await act(async () => root!.render(<App />));
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Nueva terminal"]')!.click());
   await act(async () => buttonIncluding("Command Prompt").click());

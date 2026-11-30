@@ -1,8 +1,8 @@
 # Hoja de ruta
 
-Estado al 28 de noviembre de 2026. «Implementado» describe código presente; «validación pendiente» señala que hace falta ejecutar y comprobar el flujo en Windows.
+Estado al 30 de noviembre de 2026. «Implementado» describe código presente; «validación pendiente» señala que hace falta ejecutar y comprobar el flujo en Windows.
 
-Avance alpha.21 · 28-11-2026: corregida la guía del agente para búsqueda recursiva de imágenes en PowerShell. El prompt proponía `Where-Object` con tubería, que el validador seguro bloquea; ahora usa `Get-ChildItem -Path . -File -Recurse -Include ...`, compatible con la política de solo lectura. Añadida regresión para que los fallos de planificación se muestren y el compositor vuelva a estar disponible. Sigue pendiente repetir la tarea con FreeLLMAPI en la app instalada.
+Avance alpha.21 · 30-11-2026: corregida la guía del agente para búsqueda recursiva de imágenes en PowerShell. El prompt proponía `Where-Object` con tubería, que el validador seguro bloquea; ahora usa `Get-ChildItem -Path . -File -Recurse -Include ...`, compatible con la política de solo lectura. Diagnóstico con carpeta temporal y datos ficticios confirma plan, comando permitido y continuación: primera inferencia 17,9 s y repetición 0,55 s; ambas completan la tarea. La prueba UI espera ahora la carga diferida de Markdown antes de validar la respuesta final. Sigue pendiente verificar el mismo flujo visual en la ventana instalada de Laural y validar WSL/Git Bash.
 
 ## M0 — Esqueleto de producto (implementado; validación de uso pendiente)
 
