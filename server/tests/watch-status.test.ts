@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNextStatus, isValidStatus } from "../scripts/watch-status.mjs";
+import { DEFAULT_BASE_URL, buildNextStatus, isValidStatus } from "../scripts/watch-status.mjs";
 
 const operational = {
   state: "operational",
@@ -21,6 +21,10 @@ const notice = {
 };
 
 describe("watch-status", () => {
+  it("apunta por defecto a la base pública bajo apps./laural", () => {
+    expect(DEFAULT_BASE_URL).toBe("https://apps.laurafernandezenfermeria.com/laural");
+  });
+
   it("no republica cuando todo sigue operativo", () => {
     const result = buildNextStatus(operational, { kind: "operational" });
     expect(result.changed).toBe(false);

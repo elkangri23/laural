@@ -56,7 +56,7 @@
 
 **Actor:** visitante sin cuenta.
 
-**Flujo:** abre `https://sync.laurafernandezenfermeria.com/status` para consultar salud general, incidentes, acciones en curso y ventanas de mantenimiento.
+**Flujo:** abre `https://apps.laurafernandezenfermeria.com/laural/status` para consultar salud general, incidentes, acciones en curso y ventanas de mantenimiento.
 
 **Aceptación objetivo:** no requiere autenticación; no muestra usuarios, logs, IPs, claves ni diagnósticos internos; muestra estados comprobados de API/sync/correo e indica desconocido junto con la hora del último chequeo válido. La implementación actual solo valida estado general y avisos estáticos; faltan estados por componente, comprobación viva y despliegue. La página estática sobrevive a una caída de API/DB, pero no a una caída completa del VPS/red.
 

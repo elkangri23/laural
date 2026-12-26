@@ -76,7 +76,7 @@ function renderStatus(documentData) {
 
 async function refresh() {
   try {
-    const response = await fetch("/status.json", { cache: "no-store", credentials: "omit" });
+    const response = await fetch("status.json", { cache: "no-store", credentials: "omit" });
     const documentData = await response.json();
     if (!response.ok && response.status !== 503) throw new Error("status unavailable");
     renderStatus(documentData);

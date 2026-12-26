@@ -19,14 +19,14 @@ La API conserva versiones anteriores de preferencias sin caducidad automática, 
 - Nunca se sincronizan claves API, contraseñas, OAuth/session tokens, passkeys, factores MFA, conversaciones, comandos o salida de terminal, proyectos/rutas, actividad del agente ni políticas de ejecución.
 - El perfil local predeterminado se llama **Usuario desconocido**; no representa una identidad autenticada.
 - Exportar puede incluir claves solo tras selección explícita y contraseña obligatoria. La transferencia con claves usa Argon2id y AES-256-GCM con parámetros acotados; no existe exportación de claves en claro. Importar escribe directamente en Credential Manager y falla sin aplicar parcialmente la operación.
-- El servicio oficial se ejecutará en el VPS del proyecto, con TypeScript, Fastify y PostgreSQL, en `https://sync.laurafernandezenfermeria.com`. No habrá E2EE en la primera versión; el operador podrá leer los campos permitidos.
+- El servicio oficial se ejecutará en el VPS del proyecto, con TypeScript, Fastify y PostgreSQL, en `https://apps.laurafernandezenfermeria.com/laural`. No habrá E2EE en la primera versión; el operador podrá leer los campos permitidos.
 - El correo transaccional lo enviará Resend desde el backend. Su API key será un secreto/variable del VPS y nunca estará en Git, la app de escritorio ni el instalador. Aún faltan dominio y remitente verificados.
 - El cliente sincroniza los cambios guardados automáticamente, revisa la nube cada 3 horas mientras Laural está abierta y ofrece **Sincronizar ahora**. Al abrir o reanudar comprueba cambios pendientes.
 - Primera carga, reemplazo o conflicto requieren elección explícita. No hay diferencias por campo, fusión por campo ni «última escritura gana» silenciosa. Antes de aplicar nube se crea una copia recuperable local. El historial cloud se implementa con retención indefinida hasta borrado explícito, consulta paginada, restauración como nueva revisión y eliminación por el usuario; eliminar la cuenta borra las versiones cloud en cascada. ADR-0045.
 - El servicio ofrecerá email/contraseña, Google, passkeys y TOTP. La autenticación usa navegador externo y retorno local de un solo uso; las credenciales de sesión se guardan en Credential Manager.
 - El PIN de correo tiene 6 dígitos, un uso y 5 minutos de vigencia. Según su propósito, verifica el correo o permite cambiar la contraseña; nunca inicia sesión ni quita MFA. El cambio de contraseña revoca sesiones.
 - Si se pierden todos los factores, el administrador revisa pruebas independientes y decide manualmente. La retirada revoca sesiones, notifica al usuario y deja un registro mínimo; no hay endpoint público de borrado de factores.
-- La página pública sin autenticación estará en `https://sync.laurafernandezenfermeria.com/status`. El proxy del mismo VPS sirve el contenido estático fuera del proceso API. Puede informar de una caída de la API o la base de datos, pero no de una caída total del VPS/red.
+- La página pública sin autenticación estará en `https://apps.laurafernandezenfermeria.com/laural/status`. El proxy del mismo VPS sirve el contenido estático fuera del proceso API. Puede informar de una caída de la API o la base de datos, pero no de una caída total del VPS/red.
 
 ## Datos incluidos y excluidos
 

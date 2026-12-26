@@ -32,6 +32,10 @@ export type PasskeyConfig = {
   rpName: string;
   rpId: string;
   origin: string;
+  // Base pública para construir enlaces que se abren en el navegador
+  // (p. ej. la gestión de passkeys). Es el origin más la subruta pública
+  // del servicio (/laural bajo apps.); por defecto coincide con origin.
+  publicBaseUrl: string;
 };
 
 export type GoogleOAuthConfig = { clientId: string; clientSecret: string; redirectUri: string };
@@ -46,7 +50,9 @@ export function readGoogleOAuthConfig(environment: NodeJS.ProcessEnv, emailAuthE
   if (!clientSecret || clientSecret.length > 512 || /[\r\n]/.test(clientSecret)) throw new Error("GOOGLE_OAUTH_CLIENT_SECRET no es válido.");
   let redirect: URL;
   try { redirect = new URL(redirectUri ?? ""); } catch { throw new Error("GOOGLE_OAUTH_REDIRECT_URI debe ser HTTPS."); }
-  if (redirect.protocol !== "https:" || redirect.pathname !== "/auth/google/callback"
+  // La ruta termina en /auth/google/callback; se admite un prefijo de
+  // subruta (p. ej. /laural) porque el servicio vive bajo apps./laural.
+  if (redirect.protocol !== "https:" || !redirect.pathname.endsWith("/auth/google/callback")
     || redirect.username || redirect.password || redirect.search || redirect.hash || redirect.href !== redirectUri) {
     throw new Error("GOOGLE_OAUTH_REDIRECT_URI debe ser una URL HTTPS exacta terminada en /auth/google/callback.");
   }
@@ -119,7 +125,9 @@ export function readEmailAuthConfig(environment: NodeJS.ProcessEnv): EmailAuthCo
   if (recoveryEnabled) {
     try {
       const url = new URL(recoveryBaseUrlText ?? "");
-      if (url.protocol !== "https:" || url.pathname !== "/auth/recovery" || url.username || url.password || url.search || url.hash || url.href !== recoveryBaseUrlText) throw new Error();
+      // La ruta termina en /auth/recovery; se admite un prefijo de
+      // subruta (p. ej. /laural) porque el servicio vive bajo apps./laural.
+      if (url.protocol !== "https:" || !url.pathname.endsWith("/auth/recovery") || url.username || url.password || url.search || url.hash || url.href !== recoveryBaseUrlText) throw new Error();
       recoveryBaseUrl = url.href;
     } catch {
       throw new Error("ACCOUNT_RECOVERY_ENABLED requiere ACCOUNT_RECOVERY_BASE_URL HTTPS exacta terminada en /auth/recovery.");
@@ -154,5 +162,25 @@ export function readPasskeyConfig(environment: NodeJS.ProcessEnv, emailAuthEnabl
   if ((!localOrigin && parsedOrigin.protocol !== "https:") || parsedOrigin.origin !== origin || parsedOrigin.hostname !== rpId) {
     throw new Error("PASSKEY_ORIGIN debe ser HTTPS y coincidir exactamente con PASSKEY_RP_ID.");
   }
-  return { rpName, rpId, origin: parsedOrigin.origin };
+  // Base pública para los enlaces de passkeys: por defecto el origin, o
+  // PASSKEY_PUBLIC_BASE_URL cuando el servicio vive bajo una subruta
+  // (p. ej. https://apps.laurafernandezenfermeria.com/laural). Debe ser
+  // HTTPS del mismo host que el RP ID: un enlace a otro host no es válido.
+  const publicBaseUrlText = environment.PASSKEY_PUBLIC_BASE_URL?.trim();
+  let publicBaseUrl = parsedOrigin.origin;
+  if (publicBaseUrlText) {
+    let parsedBase: URL;
+    try {
+      parsedBase = new URL(publicBaseUrlText);
+    } catch {
+      throw new Error("PASSKEY_PUBLIC_BASE_URL debe ser una URL HTTPS válida.");
+    }
+    if (parsedBase.protocol !== "https:" || parsedBase.hostname !== rpId
+      || parsedBase.username || parsedBase.password || parsedBase.search || parsedBase.hash
+      || parsedBase.href !== publicBaseUrlText) {
+      throw new Error("PASSKEY_PUBLIC_BASE_URL debe ser HTTPS y del mismo host que PASSKEY_RP_ID.");
+    }
+    publicBaseUrl = parsedBase.href.replace(/\/$/, "");
+  }
+  return { rpName, rpId, origin: parsedOrigin.origin, publicBaseUrl };
 }

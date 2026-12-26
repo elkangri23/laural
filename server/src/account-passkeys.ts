@@ -54,7 +54,7 @@ export class AccountPasskeyService {
   }
 
   managementUrl(ticket: string): string {
-    return `${this.config.origin}/auth/passkeys/manage#ticket=${encodeURIComponent(ticket)}`;
+    return `${this.config.publicBaseUrl}/auth/passkeys/manage#ticket=${encodeURIComponent(ticket)}`;
   }
 
   async consumeManagementTicket(ticket: string): Promise<PasskeyManagementSession> {

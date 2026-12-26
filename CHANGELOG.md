@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin publicar
+
+- El servicio de sincronización se traslada de `sync.laurafernandezenfermeria.com` a `https://apps.laurafernandezenfermeria.com/laural/` (rama `apps-subruta-sync`, sin desplegar todavía). El cliente, el servidor, el Caddyfile de referencia, la configuración de nginx (ahora `server/deploy/nginx-apps-laural.conf`, locations para incluir en el vhost de `apps.`) y la documentación apuntan a la base nueva; la API sigue viendo sus rutas en la raíz porque el proxy quita el prefijo `/laural/`. La página de estado usa rutas relativas para funcionar bajo el prefijo. WebAuthn pasa a RP ID `apps.laurafernandezenfermeria.com` y los enlaces de gestión usan la nueva `PASSKEY_PUBLIC_BASE_URL`: las passkeys registradas con el RP ID viejo no validarán y habrá que re-registrarlas. Google OAuth usa la redirect URI nueva, que hay que dar de alta en Google Cloud Console antes de activarlo. Regresiones: el cliente rechaza el host viejo y el origin sin subruta en el enlace de passkeys; el servidor acepta prefijo `/laural` en el callback de Google y en la base de recuperación, y valida la base pública de passkeys. Verificación: suite del servidor 292 pasadas y 11 omitidas (integración PostgreSQL, sin base de datos); gate Crítico 100 % líneas y ramas; build del servidor (tsc) en verde. Rust sin verificar en este entorno (no hay toolchain; lo debe comprobar CI o Windows).
+
 ## 0.1.0-alpha.21 · 2026-11-28
 - Corregida una contradicción que bloqueaba una consulta común del agente: la guía PowerShell sugería una tubería que la política segura rechaza. La búsqueda de imágenes usa ahora `Get-ChildItem -Path . -File -Recurse -Include ...`, sin tuberías. Añadidas regresiones Crítica (prompt/autorización) y Estándar (fallo de proveedor visible y posibilidad de reintento). La validación real desde la instalación con FreeLLMAPI queda pendiente.
 

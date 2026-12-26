@@ -13,7 +13,7 @@ vi.mock("@simplewebauthn/server", () => webauthn);
 import { AccountPasskeyService } from "../src/account-passkeys.js";
 import type { PasskeyConfig } from "../src/config.js";
 
-const config: PasskeyConfig = { rpName: "Laural", rpId: "sync.example.test", origin: "https://sync.example.test" };
+const config: PasskeyConfig = { rpName: "Laural", rpId: "sync.example.test", origin: "https://sync.example.test", publicBaseUrl: "https://sync.example.test" };
 const accountId = "account-id";
 const cookie = "a".repeat(43);
 const csrf = "b".repeat(43);
@@ -68,6 +68,16 @@ describe("gestión y login de passkeys", () => {
     expect(queries[1]?.values).toEqual([digest(ticket), accountId]);
     expect(service.managementUrl(ticket)).toBe(`https://sync.example.test/auth/passkeys/manage#ticket=${ticket}`);
     expect(JSON.stringify(queries)).not.toContain(ticket);
+  });
+
+  it("construye el enlace de gestión sobre la base pública con subruta", async () => {
+    const { pool } = createPool((sql) => sql.includes("FROM account_sessions") ? { rows: [{ ok: 1 }] } : { rows: [] });
+    const appsConfig: PasskeyConfig = { rpName: "Laural", rpId: "apps.example.test", origin: "https://apps.example.test", publicBaseUrl: "https://apps.example.test/laural" };
+    const service = new AccountPasskeyService(pool, appsConfig);
+
+    const ticket = await service.createManagementTicket(accountId, `Bearer ${cookie}`);
+
+    expect(service.managementUrl(ticket)).toBe(`https://apps.example.test/laural/auth/passkeys/manage#ticket=${ticket}`);
   });
 
   it("no emite ticket para sesiones antiguas ni tokens de formato incorrecto", async () => {

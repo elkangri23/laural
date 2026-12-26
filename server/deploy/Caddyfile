@@ -1,7 +1,12 @@
-sync.laurafernandezenfermeria.com {
+# Referencia del comportamiento del proxy de Laural (decisión 2 de
+# docs/plans/despliegue-sync-vps.md: en el VPS se usa nginx, no Caddy).
+# El servicio vive bajo /laural/ en apps.laurafernandezenfermeria.com;
+# handle_path quita el prefijo antes de servir el contenido estático
+# o de pasar a la API, así que las rutas internas no cambian.
+apps.laurafernandezenfermeria.com {
 	encode zstd gzip
 
-	route {
+	handle_path /laural/* {
 		@statusDocument path /status.json
 		handle @statusDocument {
 			root * /var/lib/laural/status

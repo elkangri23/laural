@@ -8,7 +8,7 @@
 
 Laural should remain fully usable without an account. Anyone can export preferences and import them on another device without signing in or using a Laural service. People who choose to sign in get the additional convenience of automatic synchronization for a small, explicitly defined set of application preferences and provider-profile metadata. API keys, account credentials, conversations, terminal history and project content stay outside cloud sync. In the separate manual export/import flow, API keys may be included only inside a password-protected encrypted file.
 
-The first sync service is planned for the author's VPS at `sync.laurafernandezenfermeria.com`, implemented with TypeScript, Fastify and PostgreSQL. The client checks for remote changes every three hours while Laural is open; locally saved configuration changes are also synchronized automatically, and Settings provides **Sync now**. A public, unauthenticated status page will show service availability, incident notices and maintenance updates without exposing user data. The service is assumed to use TLS and encryption at rest, but not end-to-end encryption; the operator can therefore read the allowed sync payload. Custom provider endpoints are excluded unless the user opts in for that profile. This is a material privacy boundary, not a cryptographic guarantee against the operator.
+The first sync service is planned for the author's VPS at `apps.laurafernandezenfermeria.com`, implemented with TypeScript, Fastify and PostgreSQL. The client checks for remote changes every three hours while Laural is open; locally saved configuration changes are also synchronized automatically, and Settings provides **Sync now**. A public, unauthenticated status page will show service availability, incident notices and maintenance updates without exposing user data. The service is assumed to use TLS and encryption at rest, but not end-to-end encryption; the operator can therefore read the allowed sync payload. Custom provider endpoints are excluded unless the user opts in for that profile. This is a material privacy boundary, not a cryptographic guarantee against the operator.
 
 ## Problem Statement
 
@@ -98,7 +98,7 @@ Seven reviewers completed fresh-context reviews of the concept, current plan, re
 - Preserve export/import as a full account-free way to transfer settings, independent of whether hosted sync is ever enabled.
 - Operate the official synchronization service on the author's VPS.
 - Use TypeScript, Fastify and PostgreSQL for the first service implementation.
-- Publish the official API at `https://sync.laurafernandezenfermeria.com`.
+- Publish the official API at `https://apps.laurafernandezenfermeria.com/laural`.
 - Provide a public unauthenticated status page on the sync domain for high-level availability, incident updates and maintenance notices.
 - Serve the status page statically from the same VPS at `/status`; it survives an API/database process failure but not total VPS/network loss.
 - Provide email/password, Google, passkey and MFA/TOTP sign-in in the first sync release.

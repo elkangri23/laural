@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-export const DEFAULT_BASE_URL = "https://sync.laurafernandezenfermeria.com";
+export const DEFAULT_BASE_URL = "https://apps.laurafernandezenfermeria.com/laural";
 export const DEFAULT_STATUS_FILE = "/var/lib/laural/status/status.json";
 
 const COMPONENT_IDS = ["api", "sync", "email"];

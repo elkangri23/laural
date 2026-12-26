@@ -7,8 +7,10 @@ describe("página estática de estado", () => {
   it("usa idioma español y carga solo recursos locales", async () => {
     const page = await readFile(asset("status.html"), "utf8");
     expect(page).toContain('<html lang="es">');
-    expect(page).toContain('href="/status.css"');
-    expect(page).toContain('src="/status.js"');
+    // Rutas relativas: la página se sirve bajo /laural/ en apps. y las
+    // rutas absolutas a la raíz apuntarían a la landing, no al servicio.
+    expect(page).toContain('href="status.css"');
+    expect(page).toContain('src="status.js"');
     expect(page).not.toMatch(/<script(?![^>]+src=)/i);
     expect(page).not.toContain("style=");
   });
@@ -16,6 +18,8 @@ describe("página estática de estado", () => {
   it("pinta avisos como texto, omite cookies y se actualiza periódicamente", async () => {
     const script = await readFile(asset("status.js"), "utf8");
     expect(script).toContain('credentials: "omit"');
+    // Ruta relativa: bajo /laural/ debe pedir el status.json del servicio.
+    expect(script).toContain('fetch("status.json"');
     expect(script).toContain("textContent");
     expect(script).not.toContain("innerHTML");
     expect(script).toContain("60_000");
@@ -35,5 +39,9 @@ describe("página estática de estado", () => {
     expect(caddy).toContain("/opt/laural/current/server/dist/server/web");
     expect(caddy).toContain("Content-Security-Policy");
     expect(apiProxy).toBeGreaterThan(statusHandler);
+    // El servicio vive bajo /laural/ en apps.: el prefijo se quita antes
+    // de servir el contenido o pasar a la API.
+    expect(caddy).toContain("apps.laurafernandezenfermeria.com");
+    expect(caddy).toContain("handle_path /laural/*");
   });
 });

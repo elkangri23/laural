@@ -9,7 +9,7 @@ info:
     Autenticación y snapshots aplican límites persistentes por IP; el exceso
     responde 429 con Retry-After.
 servers:
-  - url: https://sync.laurafernandezenfermeria.com
+  - url: https://apps.laurafernandezenfermeria.com/laural
 paths:
   /status:
     get:

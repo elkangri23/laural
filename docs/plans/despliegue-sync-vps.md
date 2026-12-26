@@ -18,7 +18,7 @@
   ni compatibilidad v2 del cliente. La sincronización autenticada v2 queda
   pendiente de una prueba integrada desde Laural.
 - **Servicio:** backend TypeScript + Fastify + PostgreSQL en `server/`,
-  en `https://sync.laurafernandezenfermeria.com`.
+  en `https://apps.laurafernandezenfermeria.com/laural`.
 - **Alcance:** solo sincronización opcional de preferencias y perfiles
   de proveedor. Las actualizaciones de la app **no** pasan por este
   servicio: van por GitHub Releases, vía `updates/latest.json`
@@ -27,6 +27,34 @@
   [plan de sincronización](sincronizacion-preferencias.md),
   [diseño aprobado](../designs/sincronizacion-preferencias-y-portabilidad.md),
   [runbook de recuperación](../runbooks/recuperacion-cuenta.md).
+
+## Migración a apps. (2026-12-26, en rama, sin desplegar)
+
+El servicio deja el subdominio propio y pasa a
+`https://apps.laurafernandezenfermeria.com/laural/` (rama
+`apps-subruta-sync`). El cliente (`src-tauri/src/account.rs`,
+`SYNC_ORIGIN`), el servidor (`.env.example`, OpenAPI, `watch-status`),
+el Caddyfile de referencia y la configuración de nginx apuntan ya a
+la base nueva; la API sigue viendo sus rutas en la raíz porque el
+proxy quita el prefijo `/laural/`.
+
+- nginx: `server/deploy/nginx-apps-laural.conf` son las locations de
+  `/laural/` para incluir en el vhost de `apps.`, no un vhost aparte.
+  La página de estado usa rutas relativas (`status.css`, `status.js`,
+  `status.json`) para funcionar bajo el prefijo.
+- WebAuthn: el RP ID pasa de `sync.laurafernandezenfermeria.com` a
+  `apps.laurafernandezenfermeria.com` (`PASSKEY_ORIGIN` igual, sin
+  ruta) y los enlaces de gestión usan `PASSKEY_PUBLIC_BASE_URL`
+  (base pública con `/laural`). Consecuencia: las passkeys
+  registradas con el RP ID viejo no validarán con el nuevo; hará
+  falta re-registro (o migración) de las credenciales existentes.
+- Google OAuth: la redirect URI pasa a
+  `https://apps.laurafernandezenfermeria.com/laural/auth/google/callback`;
+  hay que darla de alta en Google Cloud Console antes de activar
+  Google en el servicio nuevo (ver `docs/runbooks/google-oauth.md`).
+- Al cortar: el vhost viejo `sync.laurafernandezenfermeria.com` queda
+  como 301 a la base nueva. El despliegue del 2026-11-24 descrito
+  abajo es historia: no se reescribe.
 
 ## Decisiones aprobadas (2026-11-23)
 
@@ -55,7 +83,11 @@ En el despliegue (2026-11-24) el puerto es el 18080, no el 8080:
 el 8080 de loopback ya lo usa retaton/Reverb. TLS con el certificado
 comodín Sectigo `*.laurafernandezenfermeria.com`, el mismo que el
 resto de subdominios (válido hasta 2027-04-30). La configuración
-está en `server/deploy/nginx-sync.laurafernandezenfermeria.com.conf`.
+está en `server/deploy/nginx-apps-laural.conf`: bajo `apps.` ya no es
+un vhost independiente, sino las locations de `/laural/` para incluir
+dentro del server de `apps.laurafernandezenfermeria.com` (la landing
+y el resto de apps comparten ese vhost; dos `server_name` iguales
+entrarían en conflicto).
 
 ### 3. PostgreSQL: dedicado + copia local nocturna
 
@@ -75,7 +107,7 @@ borrado accidental o una migración mala.
 ### 4. Registro: abierto al público desde el principio
 
 Cualquier persona podrá crear cuenta en cuanto el servicio esté en
-`sync.laurafernandezenfermeria.com`.
+`apps.laurafernandezenfermeria.com/laural`.
 
 Consecuencia: al ser público desde el primer día, las validaciones
 pendientes (ver «Antes de abrir el registro») deben completarse

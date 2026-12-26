@@ -6,7 +6,7 @@
 
 ## Antes de empezar
 
-- Confirma que el servicio y su dominio HTTPS están desplegados y que `/auth/google/callback` llega a Fastify a través de Caddy.
+- Confirma que el servicio y su dominio HTTPS están desplegados y que `/laural/auth/google/callback` llega a Fastify a través de Caddy.
 - Configura y valida primero Resend y las variables exigidas por `EMAIL_AUTH_ENABLED=true`. Google depende de la autenticación de cuentas por correo habilitada.
 - Aplica las migraciones del servidor hasta `011_google_oauth.sql` con el procedimiento de despliegue y verifica que `schema_migrations` registra la 011.
 - Decide el nombre y correo de soporte que aparecerán en la pantalla de consentimiento. No uses datos de prueba en producción.
@@ -17,7 +17,7 @@
 2. Crea un cliente OAuth de tipo **Aplicación web**.
 3. Registra como URI de redirección autorizada exactamente:
 
-   `https://sync.laurafernandezenfermeria.com/auth/google/callback`
+   `https://apps.laurafernandezenfermeria.com/laural/auth/google/callback`
 
    El esquema, host, ruta y barra final deben coincidir exactamente con `GOOGLE_OAUTH_REDIRECT_URI`; Google rechaza un URI distinto.
 4. No habilites APIs de Google ni añadas scopes de perfil, Drive u otros datos. Laural solicita únicamente `openid email`.
@@ -30,7 +30,7 @@ Configura en el entorno privado del servicio:
 ```dotenv
 GOOGLE_OAUTH_CLIENT_ID=<id-del-cliente-web>
 GOOGLE_OAUTH_CLIENT_SECRET=<secreto-del-cliente-web>
-GOOGLE_OAUTH_REDIRECT_URI=https://sync.laurafernandezenfermeria.com/auth/google/callback
+GOOGLE_OAUTH_REDIRECT_URI=https://apps.laurafernandezenfermeria.com/laural/auth/google/callback
 GOOGLE_OAUTH_ENABLED=false
 ```
 

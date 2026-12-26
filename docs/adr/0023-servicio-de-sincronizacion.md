@@ -43,3 +43,24 @@ ADR-0020 decide el alcance funcional: una transferencia local sin cuenta y sincr
 - [Plan de fases y criterios de aceptación](../plans/sincronizacion-preferencias.md)
 - [ADR-0020: decisión funcional](0020-perfiles-y-sincronizacion-opcional.md)
 - [RFC 8252: OAuth para aplicaciones nativas](https://www.rfc-editor.org/rfc/rfc8252.html)
+
+## Actualización 2026-12-26: traslado a apps. (sin cambiar la decisión)
+
+La decisión de arriba no cambia; cambia solo dónde vive el servicio.
+El servicio de sincronización deja `https://sync.laurafernandezenfermeria.com`
+y pasa a `https://apps.laurafernandezenfermeria.com/laural/` (rama
+`apps-subruta-sync`, sin desplegar todavía). Las referencias a
+`sync.laurafernandezenfermeria.com` en la Decisión son la ubicación
+original (2026-11-21), no la actual.
+
+Consecuencias del traslado:
+
+- WebAuthn usa como origin y RP ID `apps.laurafernandezenfermeria.com`
+  (un RP ID es un dominio, no admite la ruta `/laural`). Las passkeys
+  registradas con el RP ID viejo no validarán con el nuevo: hará falta
+  re-registro (o migración) de las credenciales existentes.
+- El inicio de sesión sigue en página propia HTTPS con PKCE/estado y
+  callback loopback de un uso; la página es ahora
+  `https://apps.laurafernandezenfermeria.com/laural/auth/native`.
+- La página de estado sigue sin autenticación, ahora en
+  `https://apps.laurafernandezenfermeria.com/laural/status`.

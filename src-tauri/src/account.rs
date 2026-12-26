@@ -19,7 +19,7 @@ use tauri_plugin_opener::OpenerExt;
 use url::Url;
 use zeroize::Zeroizing;
 
-pub(crate) const SYNC_ORIGIN: &str = "https://sync.laurafernandezenfermeria.com";
+pub(crate) const SYNC_ORIGIN: &str = "https://apps.laurafernandezenfermeria.com/laural";
 const SESSION_SERVICE: &str = "laural.sync";
 const SESSION_ACCOUNT: &str = "account-session";
 const CALLBACK_PATH: &str = "/callback";
@@ -430,14 +430,21 @@ async fn request_passkey_management_url(
 }
 
 fn is_allowed_passkey_management_url(url: &Url) -> bool {
+    // La base pública incluye la subruta /laural: el origin de una URL no
+    // lleva ruta, así que se comparan por separado el origin y la ruta
+    // completa contra SYNC_ORIGIN. Un enlace sin la subruta, o de otro
+    // host, se rechaza aunque el resto coincida.
+    let Ok(sync) = Url::parse(SYNC_ORIGIN) else {
+        return false;
+    };
     let ticket_valid = url
         .fragment()
         .and_then(|fragment| fragment.strip_prefix("ticket="))
         .is_some_and(valid_token);
     ticket_valid
         && url.query().is_none()
-        && url.origin().ascii_serialization() == SYNC_ORIGIN
-        && url.path() == "/auth/passkeys/manage"
+        && url.origin() == sync.origin()
+        && url.path() == format!("{}/auth/passkeys/manage", sync.path().trim_end_matches('/'))
         && url.username().is_empty()
         && url.password().is_none()
 }
@@ -1907,11 +1914,21 @@ mod tests {
                 "a".repeat(43)
             ),
             format!(
-                "https://usuario@sync.laurafernandezenfermeria.com/auth/passkeys/manage#ticket={}",
+                "https://usuario@apps.laurafernandezenfermeria.com/laural/auth/passkeys/manage#ticket={}",
                 "a".repeat(43)
             ),
             format!(
-                "https://:clave@sync.laurafernandezenfermeria.com/auth/passkeys/manage#ticket={}",
+                "https://:clave@apps.laurafernandezenfermeria.com/laural/auth/passkeys/manage#ticket={}",
+                "a".repeat(43)
+            ),
+            // El host viejo ya no es el servicio: el origin no coincide.
+            format!(
+                "https://sync.laurafernandezenfermeria.com/laural/auth/passkeys/manage#ticket={}",
+                "a".repeat(43)
+            ),
+            // El origin nuevo sin la subruta /laural: la ruta no coincide.
+            format!(
+                "https://apps.laurafernandezenfermeria.com/auth/passkeys/manage#ticket={}",
                 "a".repeat(43)
             ),
         ] {
